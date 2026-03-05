@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nankai Bus - Clone V8.5 (Red Box Perfect)</title>
+    <style>
+        :root {
+            --primary-bg: #000000;
+            --primary-text: #ffffff;
+            --line-color: #383838;
+            --ios-blue: #3065d6;
+        }
+
+        body.inverted {
+            --primary-bg: #ffffff;
+            --primary-text: #000000;
+            --line-color: #cccccc;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--primary-bg);
+            color: var(--primary-text);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Hiragino Sans", sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.2s, color 0.2s;
+            cursor: pointer;
+            user-select: none;
+            -webkit-font-smoothing: antialiased; 
+        }
+
+        .header { 
+            margin-top: 5vh; 
+            font-size: 19px; 
+            font-weight: bold; 
+            letter-spacing: 1px;
+        }
+
+        /* --- VÒNG TRÒN (Đã được tăng khung lên 260px) --- */
+        .pass-display { 
+            position: relative; 
+            width: 260px; /* Tăng khung chứa */
+            height: 260px; 
+            margin: 3vh 0; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+
+        #staticCanvas, #spinningCanvas { 
+            position: absolute; 
+            top: 0; left: 0;
+            width: 260px; /* Khớp với khung chứa */
+            height: 260px; 
+        }
+
+        .circle-text { 
+            position: relative;
+            z-index: 10; 
+            font-size: 32px; 
+            font-weight: 800; 
+            letter-spacing: -1px; 
+        }
+
+        /* --- TRẠM & MŨI TÊN (Giữ nguyên form ép sát cực đẹp của V8) --- */
+        .route-info { 
+            text-align: center; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0px; 
+            margin-top: 0px;
+        }
+        
+        .station-name { 
+            font-size: 46px; 
+            font-weight: 900; 
+            letter-spacing: -1px; 
+            line-height: 1.1; 
+        }
+        
+        .arrow-box {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px; 
+            margin: 0px 0; 
+        }
+        
+        .arrow-img {
+            width: 26px;  
+            height: 32px; 
+        }
+
+        .footer {
+            margin-top: auto;
+            width: 100%;
+            padding: 0 5%;
+            padding-bottom: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .footer-line { 
+            width: 96%; 
+            height: 1px; 
+            background-color: var(--line-color); 
+            margin: 12px 0; 
+        }
+        
+        /* --- ĐÂY LÀ PHẦN FIX KHUNG ĐỎ (NGÀY THÁNG) --- */
+        .date-section { 
+            display: flex; 
+            align-items: center; /* Căn giữa 2 khối theo chiều dọc */
+            justify-content: center; 
+            width: 100%;
+            gap: 8px; /* Khoảng cách vừa phải giữa chữ nhỏ và số to */
+            margin-bottom: 6px;
+        }
+        
+        /* Khối chữ nhỏ: Tổng chiều cao khoảng 34px */
+        .date-small { 
+            font-size: 14.5px; 
+            text-align: right; 
+            line-height: 1.18; /* Căn chỉnh khoảng cách 2 dòng */
+            font-weight: 700; 
+        }
+        
+        /* Khối số to: Đồng bộ đường baseline dưới cùng */
+        .date-large { 
+            display: flex; 
+            align-items: baseline; 
+        }
+
+        /* Số bự: Hạ font-size xuống đúng 50px để tổng chiều cao bằng đúng khối chữ nhỏ bên trái */
+        .big-num {
+            font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+            font-size: 50px; /* ÉP NHỎ LẠI: Chiều cao số giờ vừa vặn = 2 dòng chữ trái */
+            font-weight: 800; 
+            letter-spacing: 1px; /* Chữ thon lại tự nhiên không cần transform */
+            line-height: 0.75; 
+        }
+        
+        .kanji { 
+            font-size: 18px; 
+            font-weight: 800; 
+            margin: 0 4px 0 2px; 
+        }
+
+        /* --- THÔNG TIN CHI TIẾT DƯỚI CÙNG --- */
+        .info-details { 
+            font-size: 13px; 
+            font-weight: 500; 
+            color: #a0a0a0; 
+            line-height: 1.5; 
+            text-align: center;
+            letter-spacing: 0.3px;
+        }
+        body.inverted .info-details { color: #666666; }
+
+        .bottom-row { 
+            width: 96%; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-top: 5px;
+        }
+        
+        .instruction-text { 
+            font-size: 11px; 
+            line-height: 1.3; 
+            font-weight: 600; 
+            white-space: nowrap;
+        }
+        
+        .live-clock { 
+            font-size: 40px; 
+            font-weight: 200; 
+            font-family: "SF Pro Display", "Helvetica Neue", sans-serif;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.5px;
+            flex-grow: 1;
+            text-align: right;
+            padding-right: 18px;
+        }
+        
+        .detail-btn { 
+            border: 1px solid var(--line-color); 
+            border-radius: 8px; 
+            padding: 6px 12px; 
+            font-size: 13px; 
+            font-weight: 700; 
+            display: flex;
+            align-items: center;
+            gap: 6px; 
+            white-space: nowrap;
+        }
+        .detail-icon {
+            color: var(--ios-blue); 
+            font-weight: 900;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body onclick="toggleTheme()">
+
+    <div class="header">南海バス</div>
+
+    <div class="pass-display">
+        <canvas id="staticCanvas"></canvas>
+        <canvas id="spinningCanvas"></canvas>
+        <div class="circle-text">大人通勤</div>
+    </div>
+
+    <div class="route-info">
+        <div class="station-name">毛穴南</div>
+        
+        <div class="arrow-box">
+            <svg class="arrow-img" viewBox="0 0 24 28">
+                <path d="M12 26 L2 14 h7 V2 h6 v12 h7 Z" fill="var(--primary-text)"/>
+            </svg>
+            <svg class="arrow-img" viewBox="0 0 24 28">
+                <path d="M12 2 L2 14 h7 v12 h6 V14 h7 Z" fill="var(--primary-bg)" stroke="var(--primary-text)" stroke-width="2.2" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        
+        <div class="station-name">津久野駅前</div>
+    </div>
+
+    <div class="footer">
+        <div class="footer-line"></div>
+
+        <div class="date-section">
+            <div class="date-small">02月23日<br>~2026年</div>
+            <div class="date-large">
+                <span class="big-num">03</span><span class="kanji">月</span>
+                <span class="big-num">22</span><span class="kanji">日</span>
+            </div>
+        </div>
+
+        <div class="info-details">
+            1か月 / 9,660円 / 2026.02.23 発行<br>
+            ハアン カックトゥアン様 / 23歳
+        </div>
+
+        <div class="footer-line"></div>
+
+        <div class="bottom-row">
+            <div class="instruction-text">乗務員又は係員へこの<br>画面を見せてください。</div>
+            <div class="live-clock" id="liveClock">00:00:00</div>
+            <div class="detail-btn">
+                詳細 <span class="detail-icon">❯</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // BẢNG ĐIỀU KHIỂN VÒNG TRÒN CANVAS
+        // (Bạn có thể tự sửa các thông số này)
+        // ==========================================
+        
+        // 1. Kích thước tổng thể (Phải khớp với CSS .pass-display)
+        const canvasSize = 260; 
+        const centerX = 130;    // Luôn bằng một nửa canvasSize
+        const centerY = 130;    // Luôn bằng một nửa canvasSize
+        
+        // 2. Kích thước nét vẽ
+        const radius = 110;     // ĐÃ TĂNG THÊM: Bán kính vòng tròn (trước là 98)
+        const barWidth = 38;    // Độ dày của nan quạt
+        const gapDegree = 2.15;    // Độ rộng của khe hở giữa các nan
+        
+        // ==========================================
+        const scale = window.devicePixelRatio || 2;
+
+        function setupCanvas(id) {
+            const canvas = document.getElementById(id);
+            canvas.width = canvasSize * scale;
+            canvas.height = canvasSize * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+            return ctx;
+        }
+
+        const ctxStatic = setupCanvas('staticCanvas');
+        const ctxSpin = setupCanvas('spinningCanvas');
+
+        function drawStatic() {
+            ctxStatic.clearRect(0, 0, canvasSize, canvasSize);
+            for (let i = 0; i < 12; i++) {
+                ctxStatic.beginPath();
+                ctxStatic.lineWidth = barWidth;
+                
+                let isTopHalf = (i >= 9 || i <= 2);
+                ctxStatic.strokeStyle = isTopHalf ? '#d43c00' : '#ffaa00'; 
+                
+                let start = (i * 30 + gapDegree - 90) * (Math.PI / 180);
+                let end = ((i + 1) * 30 - gapDegree - 90) * (Math.PI / 180);
+                
+                ctxStatic.arc(centerX, centerY, radius, start, end);
+                ctxStatic.stroke();
+            }
+        }
+
+        function animate() {
+            ctxSpin.clearRect(0, 0, canvasSize, canvasSize);
+            ctxSpin.lineWidth = barWidth + 1.5; 
+            
+            ctxSpin.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ring-blue').trim() || '#3a6ce3'; 
+            
+            let progress = (Date.now() % 1000) / 1000; 
+            let currentAngle = progress * 360; 
+            
+            ctxSpin.beginPath();
+            let arcStart = (currentAngle - 15 + gapDegree - 90) * Math.PI / 180;
+            let arcEnd = (currentAngle + 15 - gapDegree - 90) * Math.PI / 180;
+            
+            ctxSpin.arc(centerX, centerY, radius, arcStart, arcEnd);
+            ctxSpin.stroke();
+            
+            requestAnimationFrame(animate);
+        }
+
+        function updateTime() {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('liveClock').innerText = `${h}:${m}:${s}`;
+        }
+
+        function toggleTheme() { 
+            document.body.classList.toggle('inverted'); 
+            const upArrow = document.querySelector('svg:nth-child(2) path');
+            if(document.body.classList.contains('inverted')) {
+                upArrow.setAttribute('fill', '#ffffff');
+            } else {
+                upArrow.setAttribute('fill', '#000000');
+            }
+        }
+
+        window.onload = () => { 
+            drawStatic(); 
+            requestAnimationFrame(animate); 
+            updateTime(); 
+            setInterval(updateTime, 1000); 
+        }
+    </script>
+</body>
+</html>
